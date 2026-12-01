@@ -180,7 +180,7 @@ Each of the other strings is the builder's choice (design §15), within the mean
 
 ### Test infrastructure (Stage 1 creates; Stage 2 adds `test/support/*`)
 
-- Vitest projects (in `vitest.config.ts`):
+- Vitest projects (in `vitest.config.mts`):
   - `node`: environment `node`, include `src/**/*.test.ts`, `test/**/*.test.ts`, `scripts/**/*.test.ts`.
   - `dom`: environment `jsdom`, include `src/**/*.test.tsx`, `setupFiles: ["./test/setup/dom.ts"]`.
   - **Rule: a `.test.ts` file runs in node and a `.test.tsx` file runs in jsdom.** Hook tests are therefore `.test.tsx`.
@@ -684,7 +684,7 @@ export async function buildSampleInvoices(): Promise<SampleInvoice[]>;
 ### Files
 
 - Create (from the scaffold): `package.json`, `pnpm-lock.yaml`, `next.config.ts`, `tsconfig.json`, `eslint.config.mjs`, `postcss.config.mjs`, `next-env.d.ts` (git-ignored per scaffold), `src/app/layout.tsx`, `src/app/page.tsx`, `src/app/globals.css`, `public/*`, `.gitignore`.
-- Create: `tsconfig.build.json`, `vitest.config.ts`, `test/setup/dom.ts`, `test/setup/server-only.ts`, `test/smoke.test.ts`, `.prettierrc.json`, `.prettierignore`, `.env.example`, `pnpm-workspace.yaml` (only if needed for `onlyBuiltDependencies`).
+- Create: `tsconfig.build.json`, `vitest.config.mts`, `test/setup/dom.ts`, `test/setup/server-only.ts`, `test/smoke.test.ts`, `.prettierrc.json`, `.prettierignore`, `.env.example`, `pnpm-workspace.yaml` (only if needed for `onlyBuiltDependencies`).
 - Local only (git-ignored, **not committed**): `samples/real/` (empty directory) and `.env.local` (only if the user supplies a key; never create one with a fake key).
 - Never overwrite: `CLAUDE.md`, `README.md`, `docs/**`.
 
@@ -699,10 +699,10 @@ export async function buildSampleInvoices(): Promise<SampleInvoice[]>;
    - `pnpm add @anthropic-ai/sdk zod decimal.js pdf-lib server-only clsx tailwind-merge`. Use `zod@^4` (the SDK's `helpers/zod` targets Zod 4. If `zodOutputFormat` typing fails with the installed SDK, pin the Zod major the SDK's peer range names).
    - `pnpm add -D vitest @vitejs/plugin-react jsdom @testing-library/react @testing-library/dom @testing-library/user-event @testing-library/jest-dom prettier prettier-plugin-tailwindcss tsx` (`@testing-library/dom` is a required peer of RTL 16, see Open questions).
    - `package.json`: `"engines": { "node": ">=22" }`.
-5. `tsconfig.json`: keep the scaffold settings and add `"strict": true`, `"noUncheckedIndexedAccess": true`, `"noImplicitOverride": true`. Include `test/**/*.ts`, `scripts/**/*.ts` and `vitest.config.ts`.
-   `tsconfig.build.json`: `{ "extends": "./tsconfig.json", "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx", "test", "scripts", "vitest.config.ts"] }`.
+5. `tsconfig.json`: keep the scaffold settings and add `"strict": true`, `"noUncheckedIndexedAccess": true`, `"noImplicitOverride": true`. Include `test/**/*.ts`, `scripts/**/*.ts` and `vitest.config.mts`.
+   `tsconfig.build.json`: `{ "extends": "./tsconfig.json", "exclude": ["node_modules", "**/*.test.ts", "**/*.test.tsx", "test", "scripts", "vitest.config.mts"] }`.
    `next.config.ts`: `typescript: { tsconfigPath: "tsconfig.build.json" }` (so `next build` never type-checks tests. This is what makes the Stage 3 gate possible while UI tests are still red).
-6. `vitest.config.ts` exactly as described in Shared Interfaces → Test infrastructure (`projects` named `node` and `dom`, `extends: true`, regex aliases for `@/` and `server-only`, `plugins: [react()]`). `test/setup/server-only.ts` = `export {};`. `test/setup/dom.ts` = jest-dom/vitest import + RTL `cleanup` in `afterEach`.
+6. `vitest.config.mts` exactly as described in Shared Interfaces → Test infrastructure (`projects` named `node` and `dom`, `extends: true`, regex aliases for `@/` and `server-only`, `plugins: [react()]`). `test/setup/server-only.ts` = `export {};`. `test/setup/dom.ts` = jest-dom/vitest import + RTL `cleanup` in `afterEach`.
 7. `test/smoke.test.ts`: one trivial passing test (`expect(1 + 1).toBe(2)`), so `pnpm test` has something to run. Stage 2 deletes it.
 8. Prettier: `.prettierrc.json` → `{ "plugins": ["prettier-plugin-tailwindcss"], "tailwindStylesheet": "./src/app/globals.css" }`. `.prettierignore` → `.next`, `node_modules`, `pnpm-lock.yaml`, `samples`, `coverage`, `next-env.d.ts`.
 9. ESLint: keep the scaffold's flat config (Next core-web-vitals + TypeScript). Add global ignores for `.next/**`, `samples/**`, `coverage/**`, `next-env.d.ts`. Do **not** enable `import/no-unresolved` (Stage 2 must lint clean while modules don't exist yet).

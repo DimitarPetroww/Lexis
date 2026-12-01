@@ -12,6 +12,8 @@ export interface MoneyCellProps {
   isSource: boolean;
   /** A small second line, e.g. the unit price. */
   secondary?: ReactNode;
+  /** Extra classes for the cell, e.g. row-level rules in the summary block. */
+  className?: string;
 }
 
 /**
@@ -24,6 +26,7 @@ export function MoneyCell({
   currency,
   isSource,
   secondary,
+  className,
 }: MoneyCellProps) {
   const main =
     value === undefined
@@ -38,6 +41,7 @@ export function MoneyCell({
       data-kind={isSource ? "source" : "converted"}
       className={cn(
         isSource ? "bg-accent/5 font-medium text-fg" : "text-converted",
+        className,
       )}
     >
       <span>{main}</span>

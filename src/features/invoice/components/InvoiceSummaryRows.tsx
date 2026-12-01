@@ -33,18 +33,15 @@ function SummaryRow({
   isTotal = false,
   isFirst = false,
 }: SummaryRowProps) {
-  // Ledger convention: a rule above the summary block, a double rule under the total.
+  // Ledger convention: a rule above the summary block, a double rule under the
+  // total. Borders are per cell (border-separate), so every cell gets them.
   const rowCell = cn(
     isFirst && "border-t border-t-fg-muted/60",
     isTotal && "border-b-4 border-double border-b-fg text-base font-semibold",
   );
   return (
     <Tr>
-      <Th
-        scope="row"
-        sticky
-        className={cn(rowCell, isTotal && "font-semibold")}
-      >
+      <Th scope="row" sticky className={rowCell}>
         {label}
       </Th>
       <Td className={rowCell} />
@@ -54,6 +51,7 @@ function SummaryRow({
           value={amount[currency]}
           currency={currency}
           isSource={currency === source}
+          className={rowCell}
         />
       ))}
     </Tr>

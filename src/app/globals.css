@@ -1,26 +1,61 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Design tokens (design §10.3). The look is a ledger sheet: pale ruled paper,
+ * invoice values in registrar ink (accent), converted values in graphite
+ * pencil (converted), errors in red ink. Components use these utilities only
+ * (bg-surface, text-fg-muted, border-border, …), never raw colours.
+ */
+@theme {
+  --color-surface: #f5f7f2;
+  --color-surface-muted: #e9eee5;
+  --color-border: #c6d0c1;
+  --color-fg: #18212b;
+  --color-fg-muted: #535f6c;
+  --color-accent: #2340a8;
+  --color-accent-fg: #ffffff;
+  --color-converted: #56636f;
+  --color-success: #23703f;
+  --color-warning: #7f5300;
+  --color-danger: #b0222b;
+
+  --radius-sm: 0.1875rem;
+  --radius-md: 0.375rem;
+  --radius-lg: 0.625rem;
+
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, monospace;
+
+  /* Reduced-motion spinner: slowed down, not stopped, so activity stays visible. */
+  --animate-spin-slow: spin 6s linear infinite;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
+/* Dark mode: same tokens, overridden on :root (design §10.3). */
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --color-surface: #141a1e;
+    --color-surface-muted: #1c2429;
+    --color-border: #35424a;
+    --color-fg: #e3e9e2;
+    --color-fg-muted: #9ba8b2;
+    --color-accent: #93abff;
+    --color-accent-fg: #0d1847;
+    --color-converted: #a5b1bb;
+    --color-success: #6fcb8f;
+    --color-warning: #e3b45a;
+    --color-danger: #ff8f8a;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+:root {
+  /* Lets the browser theme native UI (scrollbars, file picker) to match. */
+  color-scheme: light dark;
+}
+
+/* One visible focus ring for every interactive element. */
+@utility focus-ring {
+  &:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: 2px;
+  }
 }

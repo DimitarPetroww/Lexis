@@ -6,6 +6,6 @@
     "**/*.test.tsx",
     "test",
     "scripts",
-    "vitest.config.ts"
+    "vitest.config.mts"
   ]
 }

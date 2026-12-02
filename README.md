@@ -66,10 +66,6 @@ This writes 5 PDFs into the git-ignored `samples/` folder (and creates `samples/
 
 If the rates service is down you still get the invoice, in its source currency only, with a warning.
 
-### Real invoices (manual QA)
-
-Put your own PDFs in `samples/real/`. This folder is git-ignored, never committed and never read by the tests; it is for manual QA only. The real-invoice QA pass on `samples/real/` is still pending (it needs an API key); its write-up will go to `docs/qa/`, which doesn't exist yet.
-
 ## How it works
 
 1. Drop a PDF (≤ 10 MB, ≤ 20 pages; digital or scanned) onto the page. The browser posts it to the Route Handler `POST /api/invoices/parse`.
@@ -154,7 +150,7 @@ One `AppError(code)` class (`src/lib/errors.ts`), one status map (`toHttpStatus`
 - **Discount position** isn't kept in the view, so a discount applied before the subtotal is listed with the other charges below the Subtotal row.
 - **Extraction is AI-based** and can be wrong, especially on poor scans. Quantities that aren't plain numbers are shown as "—".
 - **Very long invoices** (hundreds of lines) may hit the 16k output-token cap, or the 60 s per-attempt timeout plus SDK retries (2). These show as `AI_INVALID_OUTPUT` or `AI_UNAVAILABLE`.
-- **Latency and cost** are estimates from ADR 0001 (about 6–12 s on Sonnet 5.5, more when the request escalates to Opus 5.5) until the real-invoice QA pass, which is still pending.
+- **Latency and cost** are estimates from ADR 0001 (about 6–12 s on Sonnet 5.5, more when the request escalates to Opus 5.5).
 - **Local and single-user:** no auth, rate limiting, persistence or history.
 - **Privacy:** the PDF is sent to the Anthropic API. Nothing is stored or logged locally. Don't set `ANTHROPIC_LOG=debug`: the SDK would then log request bodies, including the PDF.
 
@@ -216,7 +212,7 @@ TypeScript · Next.js (App Router) · Tailwind CSS v4 · `@anthropic-ai/sdk` (st
 
 ## Cost
 
-Estimated at roughly **$0.03 per typical invoice** on Sonnet 5.5, plus up to ~$0.09 when a retry on Opus 5.5 is needed. These are estimates from token assumptions in `docs/decisions/0001-ai-model-selection.md`, not measured costs; they will be checked in the real-invoice QA pass.
+Estimated at roughly **$0.03 per typical invoice** on Sonnet 5.5, plus up to ~$0.09 when a retry on Opus 5.5 is needed. These are estimates from token assumptions in `docs/decisions/0001-ai-model-selection.md`, not measured costs.
 
 ## Documentation
 
@@ -225,7 +221,6 @@ Estimated at roughly **$0.03 per typical invoice** on Sonnet 5.5, plus up to ~$0
 | `docs/superpowers/specs/2026-12-01-invoice-reader-design.md` | Full design: requirements traceability, architecture, schemas, API contract, UI, testing |
 | `docs/superpowers/plans/2026-12-01-invoice-reader.md` | Step-by-step implementation plan |
 | `docs/decisions/0001-ai-model-selection.md` | Model research, cost comparison and the decision |
-| `docs/qa/` | Real-invoice QA write-up (not created yet; the QA pass is pending) |
 | `CLAUDE.md` | Conventions for anyone (human or Claude) implementing in this repo |
 
 ## Out of scope

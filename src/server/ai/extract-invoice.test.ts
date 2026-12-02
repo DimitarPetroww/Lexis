@@ -6,6 +6,7 @@ import type { Extraction } from "@/lib/schemas/extraction.schema";
 import {
   buildExtractionRequest,
   createInvoiceExtractor,
+  extractionOutputFormat,
   type ExtractionOutcome,
 } from "@/server/ai/extract-invoice";
 import {
@@ -19,6 +20,7 @@ import {
   makeStructuredOutputParseError,
   nullOutput,
   ok,
+  rawText,
   refusal,
   truncated,
   type FakeParseStep,
@@ -498,6 +500,121 @@ describe("escalation outcome table", () => {
     const bug = new TypeError("escalation bug");
     const { error } = await run([refusal(), bug]);
     expect(error).toBe(bug);
+  });
+});
+
+describe("extractionOutputFormat", () => {
+  it("keeps the zodOutputFormat json_schema and parses valid JSON", () => {
+    const format = extractionOutputFormat();
+    expect(format.type).toBe("json_schema");
+    expect(format.schema).toBeDefined();
+    expect(format.parse(JSON.stringify(valid))).toEqual(valid);
+  });
+
+  it.each([
+    ["refusal text", "I can't help with that"],
+    ["truncated JSON", '{"isInvoice": tr'],
+    ["schema-invalid JSON", JSON.stringify(schemaInvalid)],
+  ])("returns null instead of throwing for %s", (_label, text) => {
+    expect(extractionOutputFormat().parse(text)).toBeNull();
+  });
+});
+
+describe("raw model text through the SDK's format parse", () => {
+  const REFUSAL_TEXT = "I can't help with that";
+  const makeLogger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() });
+  const attemptOutcomes = (logger: ReturnType<typeof makeLogger>) =>
+    (logger.info.mock.calls as Array<[unknown, unknown]>)
+      .filter(([event]) => event === "ai.attempt")
+      .map(([, fields]) => asRecord(fields));
+
+  it("valid JSON text with end_turn → parsed and accepted", async () => {
+    const { outcome, calls } = await run([
+      rawText("end_turn", JSON.stringify(valid)),
+    ]);
+    expect(calls).toBe(1);
+    expect(outcome).toEqual({
+      extraction: valid,
+      model: SONNET,
+      escalated: false,
+    });
+  });
+
+  it("refusal text with stop_reason refusal → classified as refused (escalates, usage logged)", async () => {
+    const logger = makeLogger();
+    const { outcome, calls, error } = await run(
+      [rawText("refusal", REFUSAL_TEXT), ok(escalationValid)],
+      { logger },
+    );
+    expect(error).toBeUndefined();
+    expect(calls).toBe(2);
+    expect(outcome).toEqual({
+      extraction: escalationValid,
+      model: OPUS,
+      escalated: true,
+    });
+    const [first] = attemptOutcomes(logger);
+    expect(first?.outcome).toBe("refused");
+    expect(first?.stopReason).toBe("refusal");
+    expect(first?.inputTokens).toBe(1000);
+    expect(first?.outputTokens).toBe(200);
+  });
+
+  it("truncated JSON with max_tokens → invalid (escalates, usage logged)", async () => {
+    const logger = makeLogger();
+    const truncatedJson = JSON.stringify(valid).slice(0, 40);
+    const { outcome, calls } = await run(
+      [rawText("max_tokens", truncatedJson), ok(escalationValid)],
+      { logger },
+    );
+    expect(calls).toBe(2);
+    expect(outcome?.escalated).toBe(true);
+    const [first] = attemptOutcomes(logger);
+    expect(first?.outcome).toBe("invalid");
+    expect(first?.stopReason).toBe("max_tokens");
+  });
+
+  it("schema-invalid JSON text with end_turn → invalid (escalates)", async () => {
+    const logger = makeLogger();
+    const { outcome, calls } = await run(
+      [rawText("end_turn", JSON.stringify(schemaInvalid)), ok(escalationValid)],
+      { logger },
+    );
+    expect(calls).toBe(2);
+    expect(outcome?.escalated).toBe(true);
+    expect(attemptOutcomes(logger)[0]?.outcome).toBe("invalid");
+  });
+
+  it("both attempts refuse with text → AppError AI_REFUSED", async () => {
+    const { error, calls } = await run([
+      rawText("refusal", REFUSAL_TEXT),
+      rawText("refusal", REFUSAL_TEXT),
+    ]);
+    expect(calls).toBe(2);
+    expectAppErrorCode(error, "AI_REFUSED");
+  });
+
+  it("refusal text then truncated JSON → AI_INVALID_OUTPUT", async () => {
+    const { error } = await run([
+      rawText("refusal", REFUSAL_TEXT),
+      rawText("max_tokens", '{"isInvoice": tr'),
+    ]);
+    expectAppErrorCode(error, "AI_INVALID_OUTPUT");
+  });
+});
+
+describe("outcome model", () => {
+  it("reports the configured model id, not the response's model string", async () => {
+    const { outcome } = await run([ok(valid, "claude-sonnet-5-5-20261201")]);
+    expect(outcome?.model).toBe(SONNET);
+  });
+
+  it("reports the configured escalation model id after escalation", async () => {
+    const { outcome } = await run([
+      refusal(),
+      ok(escalationValid, "claude-opus-5-5-20261201"),
+    ]);
+    expect(outcome?.model).toBe(OPUS);
   });
 });
 

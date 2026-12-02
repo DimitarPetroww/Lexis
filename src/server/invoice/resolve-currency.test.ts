@@ -110,4 +110,26 @@ describe("resolveSourceCurrency", () => {
       expect(error?.details).toEqual({ detected });
     },
   );
+
+  it.each<[string, Currency]>([
+    [
+      '"US DOLLARS PLEASE"',
+      { code: "US DOLLARS PLEASE", basis: "explicit", evidence: "US dollars" },
+    ],
+    ["a two-letter code", { code: "US", basis: "explicit", evidence: "US" }],
+    ["a symbol", { code: "¥", basis: "explicit", evidence: "¥" }],
+    [
+      "markup-like text",
+      { code: "<b>JPY</b>", basis: "inferred", evidence: "JPY" },
+    ],
+  ])(
+    "%s → CURRENCY_UNSUPPORTED without details.detected (not a 3-letter code)",
+    (_label, currency) => {
+      const error = expectAppError(
+        () => resolveSourceCurrency(currency),
+        "CURRENCY_UNSUPPORTED",
+      );
+      expect(error?.details).toBeUndefined();
+    },
+  );
 });

@@ -4,6 +4,7 @@ import {
   type CurrencyCode,
 } from "@/config/currency.config";
 import { ERROR_CODES, type ErrorCode } from "@/lib/errors";
+import { isIsoDate } from "@/lib/patterns";
 import {
   ChargeKindSchema,
   DecimalStringSchema,
@@ -69,7 +70,8 @@ export const InvoiceViewSchema = z.object({
   rates: z
     .object({
       provider: z.string(),
-      date: z.string(),
+      /** ECB reference date, "YYYY-MM-DD"; anything else fails safe (INTERNAL). */
+      date: z.string().refine(isIsoDate),
       fetchedAt: z.string(),
       values: z.partialRecord(CurrencyCodeSchema, DecimalStringSchema),
     })

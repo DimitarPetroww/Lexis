@@ -4,6 +4,7 @@ import {
   type CurrencyCode,
 } from "@/config/currency.config";
 import { AppError } from "@/lib/errors";
+import { CURRENCY_CODE_PATTERN } from "@/lib/patterns";
 import {
   UNKNOWN_CURRENCY_CODE,
   type Extraction,
@@ -17,7 +18,9 @@ export interface ResolvedCurrency {
 
 /**
  * Design §8.1. "Undetected" is checked first (empty / UNKNOWN / basis none),
- * then "unsupported" with the normalised code in details.detected.
+ * then "unsupported" with the normalised code in details.detected. Model text
+ * that isn't a three-letter code is never echoed: the error then has no
+ * details and the client uses its generic unknown-currency copy.
  */
 export function resolveSourceCurrency(
   currency: Extraction["currency"],
@@ -31,7 +34,9 @@ export function resolveSourceCurrency(
     throw new AppError("CURRENCY_UNDETECTED");
   }
   if (!isSupportedCurrency(code)) {
-    throw new AppError("CURRENCY_UNSUPPORTED", { detected: code });
+    throw CURRENCY_CODE_PATTERN.test(code)
+      ? new AppError("CURRENCY_UNSUPPORTED", { detected: code })
+      : new AppError("CURRENCY_UNSUPPORTED");
   }
   return { code, basis: currency.basis, evidence: currency.evidence };
 }

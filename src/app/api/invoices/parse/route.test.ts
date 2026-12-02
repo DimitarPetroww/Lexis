@@ -306,6 +306,37 @@ describe("POST /api/invoices/parse — AI and parser errors", () => {
     expect(logged.some((entry) => entry.includes("INTERNAL"))).toBe(true);
   });
 
+  it("an unexpected error logs its class name (never its message) as errorName", async () => {
+    mocks.parse.mockRejectedValue(new TypeError("secret invoice text"));
+    const response = await POST(await validRequest());
+    expect(response.status).toBe(500);
+    const errorLog = (
+      mocks.logger.warn.mock.calls as Array<[unknown, unknown]>
+    ).find(([event]) => event === "invoice.parse.error");
+    expect(errorLog?.[1]).toMatchObject({
+      code: "INTERNAL",
+      errorName: "TypeError",
+    });
+    for (const entry of loggedText()) {
+      expect(entry).not.toContain("secret invoice text");
+    }
+  });
+
+  it("a thrown non-Error logs its typeof as errorName", async () => {
+    mocks.parse.mockRejectedValue("secret invoice text");
+    await POST(await validRequest());
+    const errorLog = (
+      mocks.logger.warn.mock.calls as Array<[unknown, unknown]>
+    ).find(([event]) => event === "invoice.parse.error");
+    expect(errorLog?.[1]).toMatchObject({
+      code: "INTERNAL",
+      errorName: "string",
+    });
+    for (const entry of loggedText()) {
+      expect(entry).not.toContain("secret invoice text");
+    }
+  });
+
   it("never logs the file name or the API error message", async () => {
     mocks.parse.mockRejectedValue(makeSdkError("server"));
     const request = makeUploadRequest(

@@ -1,6 +1,7 @@
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
+import type { AutoParseableOutputFormat } from "@anthropic-ai/sdk/lib/parser";
 import { ZodError } from "zod";
 import type { AiAttemptConfig, AiConfig } from "@/config/ai.config";
 import {
@@ -51,6 +52,27 @@ type AttemptResult =
   | { kind: "api-error"; error: unknown };
 
 /**
+ * `zodOutputFormat(ExtractionSchema)` whose `parse` never throws. The SDK runs
+ * `format.parse` on every text block inside `messages.parse()`, so refusal
+ * text or JSON cut off at `max_tokens` would otherwise reject the whole call
+ * with a plain `AnthropicError` and hide `stop_reason` and usage. Returning
+ * `null` lets the `stop_reason` and `parsed_output === null` checks decide.
+ */
+export function extractionOutputFormat(): AutoParseableOutputFormat<Extraction | null> {
+  const strict = zodOutputFormat(ExtractionSchema);
+  return {
+    ...strict,
+    parse: (content: string) => {
+      try {
+        return strict.parse(content);
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+/**
  * The exact Claude call (design §7.1, CLAUDE.md "Claude API rules"): the PDF
  * document block before the instruction text, effort and the Zod format in
  * output_config. No thinking, sampling parameters, fallbacks, betas or
@@ -65,7 +87,7 @@ export function buildExtractionRequest(
     max_tokens: attempt.maxTokens,
     output_config: {
       effort: attempt.effort,
-      format: zodOutputFormat(ExtractionSchema),
+      format: extractionOutputFormat(),
     },
     system: INVOICE_SYSTEM_PROMPT,
     messages: [
@@ -87,7 +109,10 @@ export function buildExtractionRequest(
   } satisfies Anthropic.MessageCreateParamsNonStreaming;
 }
 
-/** Errors `parse()` throws when the model's output can't be parsed or validated. */
+/**
+ * Errors `parse()` can still throw for unparseable output on other SDK paths
+ * (the format wrapper above already turns its own parse failures into null).
+ */
 function isInvalidOutputError(error: unknown): boolean {
   return (
     error instanceof SyntaxError ||
@@ -177,7 +202,8 @@ export function createInvoiceExtractor(
     return {
       kind: "ok",
       extraction,
-      model: response.model,
+      // The configured id, so it matches the config and the logs.
+      model: attemptConfig.model,
       acceptable,
     };
   }

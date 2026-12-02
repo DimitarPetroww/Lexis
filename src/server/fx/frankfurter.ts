@@ -3,6 +3,7 @@ import { z } from "zod";
 import type { CurrencyCode } from "@/config/currency.config";
 import type { FxConfig } from "@/config/fx.config";
 import { isDecimalString, type DecimalString } from "@/lib/money";
+import { isIsoDate } from "@/lib/patterns";
 import { systemClock, type Clock } from "@/server/clock";
 
 export type FetchLike = (
@@ -45,8 +46,8 @@ export interface FrankfurterDeps {
 
 const FrankfurterLatestSchema = z.object({
   base: z.string(),
-  date: z.string().min(1),
-  rates: z.record(z.string(), z.number()),
+  date: z.string().refine(isIsoDate),
+  rates: z.record(z.string(), z.number().positive()),
 });
 
 function isTimeoutError(error: unknown): boolean {
@@ -87,7 +88,11 @@ export function createFrankfurterRateProvider(
         throw new RateProviderError(reason, { cause: error });
       }
 
-      if (!response.ok) throw new RateProviderError("http");
+      if (!response.ok) {
+        // Release the unread body; a failed cancel changes nothing here.
+        response.body?.cancel().catch(() => undefined);
+        throw new RateProviderError("http");
+      }
 
       let body: unknown;
       try {

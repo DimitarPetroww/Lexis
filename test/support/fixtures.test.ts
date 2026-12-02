@@ -8,6 +8,7 @@ import {
   makeStructuredOutputParseError,
   nullOutput,
   ok,
+  rawText,
   refusal,
   truncated,
   type SdkErrorKind,
@@ -183,6 +184,30 @@ describe("fake anthropic client", () => {
     expect(error instanceof Anthropic.APIError ? error.status : "n/a").toBe(
       status,
     );
+  });
+
+  it("a rawText step is parsed through output_config.format like the SDK does", async () => {
+    const format = {
+      type: "json_schema",
+      schema: {},
+      parse: (text: string): unknown => {
+        if (text === "boom") throw new Error("bad");
+        return { parsed: text };
+      },
+    };
+    const fake = createFakeAnthropicClient([
+      rawText("end_turn", "hello"),
+      rawText("refusal", "boom"),
+      rawText("end_turn", "no format"),
+    ]);
+    const first = await fake.parse({ output_config: { format } });
+    expect(first.parsed_output).toEqual({ parsed: "hello" });
+    expect(first.content).toEqual([{ type: "text", text: "hello" }]);
+    const rejection = fake.parse({ output_config: { format } });
+    await expect(rejection).rejects.toBeInstanceOf(Anthropic.AnthropicError);
+    await expect(rejection).rejects.not.toBeInstanceOf(Anthropic.APIError);
+    const third = await fake.parse({});
+    expect(third.parsed_output).toBeNull();
   });
 
   it("makeStructuredOutputParseError is an AnthropicError but not an APIError", () => {

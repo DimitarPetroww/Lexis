@@ -309,6 +309,20 @@ describe("InvoiceResults — source vs converted is distinguishable", () => {
     ).toBeInTheDocument();
   });
 
+  it("long evidence text can wrap inside its flex row (no horizontal page scroll)", () => {
+    const evidence = "x".repeat(300);
+    renderView(
+      makeInvoiceView({
+        currencyDetection: { basis: "explicit", evidence },
+      }),
+    );
+    const span = screen.getByText(
+      fillTemplate(messages.results.detectedFrom, { evidence }),
+    );
+    expect(span).toHaveClass("break-words");
+    expect(span).toHaveClass("min-w-0");
+  });
+
   it("an explicit currency does not show the inferred note", () => {
     renderView();
     expect(

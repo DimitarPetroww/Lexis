@@ -40,6 +40,18 @@ describe("INVOICE_SYSTEM_PROMPT", () => {
     expect(INVOICE_SYSTEM_PROMPT).toMatch(/unit price/i);
   });
 
+  it("says quantity and unitPrice are plain decimals, without units or thousands separators", () => {
+    expect(INVOICE_SYSTEM_PROMPT).toMatch(
+      /quantity and unitPrice are plain decimal strings[^.]*amounts/,
+    );
+    expect(INVOICE_SYSTEM_PROMPT).toMatch(
+      /quantity and unitPrice[^.]*units such as hrs or pcs[^.]*thousands separators/,
+    );
+    expect(INVOICE_SYSTEM_PROMPT).toMatch(
+      /quantity and unitPrice[^.]*null when the printed quantity is not a number/,
+    );
+  });
+
   it("covers non-invoices (isInvoice false)", () => {
     expect(INVOICE_SYSTEM_PROMPT).toMatch(/isInvoice/);
   });

@@ -28,6 +28,7 @@ export const INVOICE_SYSTEM_PROMPT = [
   "Line items:",
   "- lineItems are the billable rows only; do not include subtotal, tax, discount, shipping or total rows as line items.",
   "- amount is the line total as printed.",
+  "- quantity and unitPrice are plain decimal strings in the same format as amounts (drop units such as hrs or pcs and thousands separators); use null when the printed quantity is not a number.",
   "- If a quantity or unit price is not printed, return null for quantity or unitPrice and never derive it from other values.",
   "",
   "Subtotal, charges and total:",

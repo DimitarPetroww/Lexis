@@ -14,14 +14,28 @@ export type FakeParseResponse = {
   usage?: { input_tokens: number; output_tokens: number };
 };
 
-export type FakeParseStep = FakeParseResponse | Error;
+/**
+ * A step that scripts the model's raw text instead of `parsed_output`. The
+ * fake then parses it the way the real SDK does (`lib/parser.js`
+ * `parseOutputFormat`): it calls `params.output_config.format.parse(rawText)`
+ * and wraps anything that throws in an `AnthropicError`, so the extractor's
+ * own format wrapper is exercised end to end.
+ */
+export type FakeRawTextResponse = {
+  stop_reason: FakeParseResponse["stop_reason"];
+  rawText: string;
+  model?: string;
+  usage?: { input_tokens: number; output_tokens: number };
+};
+
+export type FakeParseStep = FakeParseResponse | FakeRawTextResponse | Error;
 
 /** The message object the fake `parse` resolves with (a subset of `ParsedMessage`). */
 export interface FakeParsedMessage {
   id: string;
   type: "message";
   role: "assistant";
-  content: [];
+  content: Array<{ type: "text"; text: string }>;
   model: string;
   stop_reason: FakeParseResponse["stop_reason"];
   stop_sequence: null;
@@ -34,10 +48,43 @@ export type FakeParseFn = (
   options?: Record<string, unknown>,
 ) => Promise<FakeParsedMessage>;
 
+function hasParse(
+  value: unknown,
+): value is { type: unknown; parse: (content: string) => unknown } {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    "parse" in value &&
+    typeof value.parse === "function"
+  );
+}
+
+/** Mirrors the SDK's `parseOutputFormat` for one text block. */
+function parseRawText(params: Record<string, unknown>, text: string): unknown {
+  const outputConfig = params.output_config;
+  const format =
+    typeof outputConfig === "object" &&
+    outputConfig !== null &&
+    "format" in outputConfig
+      ? outputConfig.format
+      : undefined;
+  if (!hasParse(format) || format.type !== "json_schema") {
+    return null;
+  }
+  try {
+    return format.parse(text);
+  } catch (error) {
+    throw new Anthropic.AnthropicError(
+      `Failed to parse structured output: ${String(error)}`,
+    );
+  }
+}
+
 /**
  * A fake Anthropic client exposing only `messages.parse`.
  * Each call consumes the next step: a response resolves, an `Error` rejects,
- * and a call with no step left rejects with a plain Error.
+ * and a call with no step left rejects with a plain Error. A `rawText` step
+ * is parsed through the request's `output_config.format`, as the SDK does.
  */
 export function createFakeAnthropicClient(steps: FakeParseStep[]): {
   client: Pick<Anthropic, "messages">;
@@ -57,15 +104,19 @@ export function createFakeAnthropicClient(steps: FakeParseStep[]): {
     counter += 1;
     const requestedModel =
       typeof params.model === "string" ? params.model : "unknown-model";
+    const raw = "rawText" in step ? step.rawText : null;
     return {
       id: `msg_fake_${counter}`,
       type: "message",
       role: "assistant",
-      content: [],
+      content: raw === null ? [] : [{ type: "text", text: raw }],
       model: step.model ?? requestedModel,
       stop_reason: step.stop_reason,
       stop_sequence: null,
-      parsed_output: step.parsed_output,
+      parsed_output:
+        "rawText" in step
+          ? parseRawText(params, step.rawText)
+          : step.parsed_output,
       usage: step.usage ?? { input_tokens: 1000, output_tokens: 200 },
     };
   });
@@ -100,6 +151,17 @@ export const truncated = (): FakeParseResponse => ({
 export const nullOutput = (): FakeParseResponse => ({
   stop_reason: "end_turn",
   parsed_output: null,
+});
+
+/** A response whose raw text the fake parses through the request's format. */
+export const rawText = (
+  stopReason: FakeParseResponse["stop_reason"],
+  text: string,
+  model?: string,
+): FakeRawTextResponse => ({
+  stop_reason: stopReason,
+  rawText: text,
+  ...(model === undefined ? {} : { model }),
 });
 
 export type SdkErrorKind =

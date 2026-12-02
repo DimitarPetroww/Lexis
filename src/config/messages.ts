@@ -93,7 +93,8 @@ export const messages = {
       "Upload a PDF invoice to see every line item and the total in USD, EUR and GBP.",
   },
   upload: {
-    dropzoneLabel: "Upload a PDF invoice",
+    // Contains the visible "Choose file" text (WCAG 2.5.3 label in name).
+    dropzoneLabel: "Choose file: upload a PDF invoice",
     inputLabel: "PDF invoice file",
     dropPrompt: "Drag & drop a PDF invoice here",
     or: "or",

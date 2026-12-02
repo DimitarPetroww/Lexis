@@ -43,6 +43,20 @@ describe("InvoiceViewSchema", () => {
     ).toBe(false);
   });
 
+  it.each(["01/12/2026", "2026-12-01T00:00:00Z", "", "2026-02-30"])(
+    "rejects a non-ISO rates.date %j (the client fails safe instead of crashing)",
+    (date) => {
+      const view = makeInvoiceView();
+      expect(view.rates).not.toBeNull();
+      expect(
+        parses({
+          ...view,
+          rates: view.rates === null ? null : { ...view.rates, date },
+        }),
+      ).toBe(false);
+    },
+  );
+
   it("rejects a malformed amount string", () => {
     expect(parses({ ...makeInvoiceView(), total: { GBP: "1,498.80" } })).toBe(
       false,

@@ -55,6 +55,14 @@ describe("UploadDropzone — structure", () => {
     expect(dropzone).toHaveTextContent(messages.upload.chooseFile);
   });
 
+  it("its accessible name contains the visible choose-file text (WCAG 2.5.3)", () => {
+    const { dropzone } = renderDropzone();
+    const name = dropzone.getAttribute("aria-label") ?? "";
+    expect(name.toLowerCase()).toContain(
+      messages.upload.chooseFile.toLowerCase(),
+    );
+  });
+
   it("has a hidden PDF-only file input outside the tab order", () => {
     const { input } = renderDropzone();
     expect(input).toHaveAttribute("type", "file");

@@ -65,6 +65,8 @@ export async function POST(request: Request): Promise<Response> {
     logger.warn("invoice.parse.error", {
       code,
       status,
+      // The class name only (a primitive); never the message.
+      errorName: error instanceof Error ? error.name : typeof error,
       durationMs: systemClock.now() - startedAt,
     });
     return Response.json(

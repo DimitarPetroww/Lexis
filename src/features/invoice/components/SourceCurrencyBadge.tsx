@@ -22,7 +22,8 @@ export function SourceCurrencyBadge({
         <Badge variant="solid" className="text-sm">
           {currency}
         </Badge>
-        <span className="text-sm text-fg-muted">
+        {/* min-w-0 + break-words: long model evidence wraps instead of widening the page. */}
+        <span className="min-w-0 text-sm break-words text-fg-muted">
           {fillTemplate(messages.results.detectedFrom, {
             evidence: detection.evidence,
           })}

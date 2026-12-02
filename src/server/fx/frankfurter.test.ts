@@ -128,6 +128,28 @@ describe("createFrankfurterRateProvider", () => {
     },
   );
 
+  it("cancels the unread body of a non-2xx response before rejecting with http", async () => {
+    const cancel = vi.fn();
+    const body = new ReadableStream({ cancel });
+    const fake = createFakeFetch(() => new Response(body, { status: 503 }));
+    await expectFailure(
+      provider(fake.fetch).getRates("GBP", ["USD", "EUR"]),
+      "http",
+    );
+    expect(cancel).toHaveBeenCalledTimes(1);
+  });
+
+  it("still rejects with http when cancelling the body fails", async () => {
+    const body = new ReadableStream({
+      cancel: () => Promise.reject(new Error("cancel failed")),
+    });
+    const fake = createFakeFetch(() => new Response(body, { status: 500 }));
+    await expectFailure(
+      provider(fake.fetch).getRates("GBP", ["USD", "EUR"]),
+      "http",
+    );
+  });
+
   it.each<[string, unknown]>([
     ["missing rates", { amount: 1, base: "GBP", date: "2026-12-01" }],
     [
@@ -147,6 +169,25 @@ describe("createFrankfurterRateProvider", () => {
     ],
     ["a non-object body", [1, 2, 3]],
     ["null", null],
+    [
+      "a non-ISO date",
+      frankfurterBody("GBP", { USD: 1.3, EUR: 1.1 }, "01/12/2026"),
+    ],
+    [
+      "a date with a time part",
+      frankfurterBody("GBP", { USD: 1.3, EUR: 1.1 }, "2026-12-01T00:00:00Z"),
+    ],
+    [
+      "an impossible calendar date",
+      frankfurterBody("GBP", { USD: 1.3, EUR: 1.1 }, "2026-02-30"),
+    ],
+    ["an empty date", frankfurterBody("GBP", { USD: 1.3, EUR: 1.1 }, "")],
+    ["a zero rate", frankfurterBody("GBP", { USD: 0, EUR: 1.19665 })],
+    ["a negative rate", frankfurterBody("GBP", { USD: -1.3, EUR: 1.19665 })],
+    [
+      "a negative rate for an unrequested symbol",
+      frankfurterBody("GBP", { USD: 1.3, EUR: 1.19665, JPY: -190.1 }),
+    ],
   ])(
     "a bad JSON shape (%s) rejects with reason shape",
     async (_label, body) => {
